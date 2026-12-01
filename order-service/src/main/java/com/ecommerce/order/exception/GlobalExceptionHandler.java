@@ -23,9 +23,15 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(InventoryServiceUnavailableException.class)
-    public ResponseEntity<ErrorResponse> handleInventoryUnavailable(
-            InventoryServiceUnavailableException ex, HttpServletRequest request) {
+    @ExceptionHandler(PaymentProcessingException.class)
+    public ResponseEntity<ErrorResponse> handlePaymentProcessing(
+            PaymentProcessingException ex, HttpServletRequest request) {
+        return buildErrorResponse(HttpStatus.BAD_GATEWAY, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler({InventoryServiceUnavailableException.class, PaymentServiceUnavailableException.class})
+    public ResponseEntity<ErrorResponse> handleServiceUnavailable(
+            RuntimeException ex, HttpServletRequest request) {
         return buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
     }
 

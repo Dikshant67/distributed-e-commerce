@@ -7,6 +7,7 @@ import com.ecommerce.order.exception.InventoryProductNotFoundException;
 import com.ecommerce.order.exception.InventoryReservationException;
 import com.ecommerce.order.exception.InventoryServiceUnavailableException;
 import com.ecommerce.order.exception.ResourceNotFoundException;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
@@ -17,7 +18,7 @@ public class InventoryRestClient {
 
     private final RestClient restClient;
 
-    public InventoryRestClient(RestClient restClient) {
+    public InventoryRestClient(@Qualifier("inventoryRestClientBean") RestClient restClient) {
         this.restClient = restClient;
     }
 

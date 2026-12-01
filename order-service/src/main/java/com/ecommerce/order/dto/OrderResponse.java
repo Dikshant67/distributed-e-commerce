@@ -8,6 +8,14 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class OrderResponse {
-		private String orderNumber;
-		private String orderStatus;
+
+    private String orderNumber;
+    private String orderStatus;
+    private String paymentTransactionId;
+    private String sagaStatus;
+
+    public OrderResponse(String orderNumber, String orderStatus) {
+        this.orderNumber = orderNumber;
+        this.orderStatus = orderStatus;
+    }
 }
