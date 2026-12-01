@@ -25,6 +25,8 @@ public class OutboxEvent {
 
     private String eventType;
 
+    private String topic;
+
     @Column(columnDefinition = "TEXT")
     private String payload;
 

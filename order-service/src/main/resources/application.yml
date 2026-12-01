@@ -4,7 +4,12 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
-      
+    consumer:
+      group-id: order-saga-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
   datasource:
     url: jdbc:mysql://localhost:3306/order_db
     username: root
@@ -12,6 +17,15 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+
+inventory:
+  service:
+    url: http://localhost:8081
+
+payment:
+  service:
+    url: http://localhost:8084
+
 management:
   tracing:
     sampling:

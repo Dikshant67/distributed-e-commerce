@@ -7,9 +7,32 @@ import org.springframework.kafka.config.TopicBuilder;
 
 @Configuration
 public class KafkaTopicConfig {
-		@Bean
-	public NewTopic orderTopic() {
-		return TopicBuilder
-				.name("order-event").partitions(3).replicas(1).build();
-	}
+
+    public static final String ORDER_EVENT_TOPIC = "order-event";
+    public static final String ORDER_CONFIRMED_TOPIC = "order-confirmed";
+    public static final String ORDER_CANCELLED_TOPIC = "order-cancelled";
+
+    @Bean
+    public NewTopic orderTopic() {
+        return TopicBuilder.name(ORDER_EVENT_TOPIC)
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic orderConfirmedTopic() {
+        return TopicBuilder.name(ORDER_CONFIRMED_TOPIC)
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic orderCancelledTopic() {
+        return TopicBuilder.name(ORDER_CANCELLED_TOPIC)
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
 }
