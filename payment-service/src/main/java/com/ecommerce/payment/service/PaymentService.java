@@ -7,7 +7,12 @@ import com.ecommerce.payment.DTO.PaymentStatusUpdateRequest;
 import java.util.List;
 
 public interface PaymentService {
-		PaymentResponse createPayment(PaymentRequest request);
-		List<PaymentResponse> getPaymentByOrderId(String orderId);
-		PaymentResponse updatePaymentStatus(Long PaymentId, PaymentStatusUpdateRequest request);
+
+    PaymentResponse createPayment(PaymentRequest request);
+
+    List<PaymentResponse> getPaymentByOrderId(String orderId);
+
+    PaymentResponse updatePaymentStatus(Long paymentId, PaymentStatusUpdateRequest request);
+
+    PaymentResponse refundPayment(String orderId);
 }
