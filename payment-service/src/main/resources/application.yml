@@ -1,7 +1,14 @@
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
 razorpay:
-  key : ${RAZORPAY_KEY}
-  secret : ${RAZORPAY_SECRET}
-  webhook-secret : ${RAZORPAY_WEBHOOK_SECRET}
+  key: ${RAZORPAY_KEY}
+  secret: ${RAZORPAY_SECRET}
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET}
 
 management:
   tracing:
