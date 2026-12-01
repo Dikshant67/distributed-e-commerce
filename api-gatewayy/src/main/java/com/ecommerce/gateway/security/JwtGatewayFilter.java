@@ -1,6 +1,7 @@
 package com.ecommerce.gateway.security;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -16,6 +17,11 @@ import java.util.List;
 import java.util.Map;
 
 @Component
+@ConditionalOnProperty (
+        name = "app.security.jwt-filter.enabled",
+        havingValue = "true",
+        matchIfMissing = false // Set to true if you want it enabled by default unless explicitly turned off
+)
 @Slf4j
 public class JwtGatewayFilter implements GlobalFilter, Ordered {
 
