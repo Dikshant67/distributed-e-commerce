@@ -12,7 +12,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
 	@ExceptionHandler(PaymentNotFoundException.class)
-		public ResponseEntity<?> handleNotFound(PaymentNotFoundException ex){
-			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("timestamp",LocalDateTime.now(),"error",ex.getMessage()));
-		}
+	public ResponseEntity<?> handleNotFound(PaymentNotFoundException ex) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+				.body(Map.of("timestamp", LocalDateTime.now(), "error", ex.getMessage()));
+	}
+
+	@ExceptionHandler(SecurityException.class)
+	public ResponseEntity<?> handleSecurityException(SecurityException ex) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+				.body(Map.of("timestamp", LocalDateTime.now(), "error", ex.getMessage()));
+	}
 }
