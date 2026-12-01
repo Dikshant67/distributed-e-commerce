@@ -34,8 +34,7 @@ spring:
               uri: lb://INVENTORY-SERVICE
               predicates:
                 - Path=/api/inventory/**
-              filters:
-                - CustomRouteFilter
+
 
             - id: ORDER-SERVICE
               uri: lb://ORDER-SERVICE
