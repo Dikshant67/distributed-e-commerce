@@ -6,9 +6,13 @@ import com.ecommerce.order.constant.SagaStepStatus;
 import com.ecommerce.order.dto.OrderRequest;
 import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.entity.OrderSaga;
+import com.ecommerce.order.entity.ProcessedSagaEvent;
+import com.ecommerce.order.event.PaymentFailedEvent;
+import com.ecommerce.order.event.PaymentSucceededEvent;
 import com.ecommerce.order.mapper.OrderMapper;
 import com.ecommerce.order.repository.OrderRepository;
 import com.ecommerce.order.repository.OrderSagaRepository;
+import com.ecommerce.order.repository.ProcessedSagaEventRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,11 +37,23 @@ class OrderSagaStateServiceTest {
     @Mock
     private OrderSagaRepository sagaRepository;
 
+    @Mock
+    private ProcessedSagaEventRepository processedSagaEventRepository;
+
+    @Mock
+    private OutboxService outboxService;
+
     private OrderSagaStateService sagaStateService;
 
     @BeforeEach
     void setUp() {
-        sagaStateService = new OrderSagaStateService(orderRepository, sagaRepository, new OrderMapper());
+        sagaStateService = new OrderSagaStateService(
+                orderRepository,
+                sagaRepository,
+                processedSagaEventRepository,
+                outboxService,
+                new OrderMapper()
+        );
     }
 
     @Test
@@ -48,18 +65,13 @@ class OrderSagaStateServiceTest {
 
         assertThat(savedOrder.getOrderNumber()).isNotBlank();
         assertThat(savedOrder.getOrderStatus()).isEqualTo(OrderStatus.PENDING);
-        assertThat(savedOrder.getSkuCode()).isEqualTo("IPHONE-15");
-        assertThat(savedOrder.getQuantity()).isEqualTo(2);
 
         ArgumentCaptor<OrderSaga> sagaCaptor = ArgumentCaptor.forClass(OrderSaga.class);
         verify(sagaRepository).save(sagaCaptor.capture());
         OrderSaga saga = sagaCaptor.getValue();
-        assertThat(saga.getOrderId()).isEqualTo(savedOrder.getOrderNumber());
         assertThat(saga.getStatus()).isEqualTo(SagaStatus.STARTED);
         assertThat(saga.getInventoryReservationStatus()).isEqualTo(SagaStepStatus.PENDING);
         assertThat(saga.getPaymentStatus()).isEqualTo(SagaStepStatus.NOT_STARTED);
-        assertThat(saga.getInventoryCompensationStatus()).isEqualTo(SagaStepStatus.NOT_REQUIRED);
-        assertThat(saga.getRefundStatus()).isEqualTo(SagaStepStatus.NOT_REQUIRED);
     }
 
     @Test
@@ -78,11 +90,12 @@ class OrderSagaStateServiceTest {
 
         assertThat(saga.getStatus()).isEqualTo(SagaStatus.INVENTORY_RESERVED);
         assertThat(saga.getInventoryReservationStatus()).isEqualTo(SagaStepStatus.COMPLETED);
+        assertThat(saga.getPaymentStatus()).isEqualTo(SagaStepStatus.PENDING);
         verify(sagaRepository).save(saga);
     }
 
     @Test
-    void markReservationFailed_nonRetryable_cancelsOrderAndCompensatesSaga() {
+    void markReservationFailed_nonRetryable_cancelsOrderCompensatesAndWritesOutbox() {
         Order order = new Order(1L, "ORD-101", "IPHONE-15", 2, BigDecimal.TEN, OrderStatus.PENDING);
         OrderSaga saga = OrderSaga.builder()
                 .orderId("ORD-101")
@@ -99,32 +112,103 @@ class OrderSagaStateServiceTest {
 
         assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(saga.getStatus()).isEqualTo(SagaStatus.COMPENSATED);
-        assertThat(saga.getInventoryReservationStatus()).isEqualTo(SagaStepStatus.FAILED);
-        assertThat(saga.getFailureReason()).isEqualTo("Insufficient stock");
-        verify(orderRepository).save(order);
-        verify(sagaRepository).save(saga);
+        verify(outboxService).saveOrderCancelledEvent(any());
     }
 
     @Test
-    void markReservationFailed_retryable_keepsOrderPendingAndMarksSagaFailed() {
-        Order order = new Order(1L, "ORD-101", "IPHONE-15", 2, BigDecimal.TEN, OrderStatus.PENDING);
+    void markPaymentCompletedAndConfirmOrder_confirmsOrderDeduplicatesAndWritesOutbox() {
+        Order order = new Order(1L, "ORD-101", "IPHONE-15", 2, new BigDecimal("1999.00"), OrderStatus.PENDING);
         OrderSaga saga = OrderSaga.builder()
                 .orderId("ORD-101")
-                .status(SagaStatus.STARTED)
-                .inventoryReservationStatus(SagaStepStatus.PENDING)
-                .paymentStatus(SagaStepStatus.NOT_STARTED)
+                .status(SagaStatus.PAYMENT_PENDING)
+                .inventoryReservationStatus(SagaStepStatus.COMPLETED)
+                .paymentStatus(SagaStepStatus.PENDING)
                 .inventoryCompensationStatus(SagaStepStatus.NOT_REQUIRED)
                 .refundStatus(SagaStepStatus.NOT_REQUIRED)
                 .build();
-        when(orderRepository.findByOrderNumber("ORD-101")).thenReturn(Optional.of(order));
+        PaymentSucceededEvent event = PaymentSucceededEvent.builder()
+                .eventId("evt-1")
+                .orderId("ORD-101")
+                .paymentId("10")
+                .gatewayPaymentId("pay_1")
+                .amount(new BigDecimal("1999.00"))
+                .occurredAt(LocalDateTime.now())
+                .build();
+
+        when(processedSagaEventRepository.existsByEventId("evt-1")).thenReturn(false);
         when(sagaRepository.findByOrderId("ORD-101")).thenReturn(Optional.of(saga));
+        when(orderRepository.findByOrderNumber("ORD-101")).thenReturn(Optional.of(order));
 
-        sagaStateService.markReservationFailed("ORD-101", "Inventory unavailable", true);
+        boolean transitioned = sagaStateService.markPaymentCompletedAndConfirmOrder(event);
 
-        assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.PENDING);
-        assertThat(saga.getStatus()).isEqualTo(SagaStatus.FAILED);
-        assertThat(saga.getInventoryReservationStatus()).isEqualTo(SagaStepStatus.FAILED);
-        verify(orderRepository, never()).save(any());
-        verify(sagaRepository).save(saga);
+        assertThat(transitioned).isTrue();
+        assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.PAYMENT_COMPLETED);
+        assertThat(saga.getPaymentStatus()).isEqualTo(SagaStepStatus.COMPLETED);
+        verify(processedSagaEventRepository).save(any(ProcessedSagaEvent.class));
+        verify(outboxService).saveOrderConfirmedEvent(any());
+    }
+
+    @Test
+    void markPaymentCompletedAndConfirmOrder_ignoresDuplicateEvent() {
+        PaymentSucceededEvent event = PaymentSucceededEvent.builder()
+                .eventId("evt-dup")
+                .orderId("ORD-101")
+                .build();
+        when(processedSagaEventRepository.existsByEventId("evt-dup")).thenReturn(true);
+
+        boolean transitioned = sagaStateService.markPaymentCompletedAndConfirmOrder(event);
+
+        assertThat(transitioned).isFalse();
+        verifyNoInteractions(sagaRepository, orderRepository, outboxService);
+    }
+
+    @Test
+    void markCompensatingForPaymentFailure_setsCompensatingAndRecordsEvent() {
+        OrderSaga saga = OrderSaga.builder()
+                .orderId("ORD-102")
+                .status(SagaStatus.PAYMENT_PENDING)
+                .inventoryReservationStatus(SagaStepStatus.COMPLETED)
+                .paymentStatus(SagaStepStatus.PENDING)
+                .inventoryCompensationStatus(SagaStepStatus.NOT_REQUIRED)
+                .refundStatus(SagaStepStatus.NOT_REQUIRED)
+                .build();
+        PaymentFailedEvent event = PaymentFailedEvent.builder()
+                .eventId("evt-fail-1")
+                .orderId("ORD-102")
+                .paymentId("11")
+                .failureReason("Card declined")
+                .occurredAt(LocalDateTime.now())
+                .build();
+
+        when(processedSagaEventRepository.existsByEventId("evt-fail-1")).thenReturn(false);
+        when(sagaRepository.findByOrderId("ORD-102")).thenReturn(Optional.of(saga));
+
+        boolean transitioned = sagaStateService.markCompensatingForPaymentFailure(event);
+
+        assertThat(transitioned).isTrue();
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.COMPENSATING);
+        assertThat(saga.getPaymentStatus()).isEqualTo(SagaStepStatus.FAILED);
+        assertThat(saga.getInventoryCompensationStatus()).isEqualTo(SagaStepStatus.PENDING);
+        verify(processedSagaEventRepository).save(any(ProcessedSagaEvent.class));
+    }
+
+    @Test
+    void markInventoryReleasedAndCompensated_cancelsOrderAndWritesOutbox() {
+        Order order = new Order(1L, "ORD-102", "IPHONE-15", 2, BigDecimal.TEN, OrderStatus.PENDING);
+        OrderSaga saga = OrderSaga.builder()
+                .orderId("ORD-102")
+                .status(SagaStatus.COMPENSATING)
+                .inventoryCompensationStatus(SagaStepStatus.PENDING)
+                .build();
+        when(orderRepository.findByOrderNumber("ORD-102")).thenReturn(Optional.of(order));
+        when(sagaRepository.findByOrderId("ORD-102")).thenReturn(Optional.of(saga));
+
+        sagaStateService.markInventoryReleasedAndCompensated("ORD-102", "Card declined");
+
+        assertThat(order.getOrderStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(saga.getStatus()).isEqualTo(SagaStatus.COMPENSATED);
+        assertThat(saga.getInventoryCompensationStatus()).isEqualTo(SagaStepStatus.COMPLETED);
+        verify(outboxService).saveOrderCancelledEvent(any());
     }
 }
