@@ -16,6 +16,8 @@ public interface InventoryReservationRepository
 
     Optional<InventoryReservation> findByOrderId(String orderId);
 
+    boolean existsByOrderId(String orderId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT r
