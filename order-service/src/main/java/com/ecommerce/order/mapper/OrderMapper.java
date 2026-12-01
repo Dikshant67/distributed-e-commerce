@@ -1,23 +1,25 @@
 package com.ecommerce.order.mapper;
 
-import org.springframework.stereotype.Component;
-
 import com.ecommerce.order.dto.OrderRequest;
 import com.ecommerce.order.dto.OrderResponse;
-import com.ecommerce.order.entity.*;
+import com.ecommerce.order.entity.Order;
+import org.springframework.stereotype.Component;
 
 @Component
 public class OrderMapper {
-		public Order toEntity(OrderRequest request) {
-			Order order  =new Order();
-			order.setSkuCode(request.getSkuCode());
-			order.setQuantity(request.getQuantity());
-			order.setPrice(request.getPrice());
-			return order;
-		}
-		public OrderResponse toResponse(Order order) {
-			return new OrderResponse(
-					order.getOrderNumber(),
-					order.getOrderStatus());
-		}
+
+	public Order toEntity(OrderRequest request) {
+		Order order = new Order();
+		order.setSkuCode(request.getSkuCode());
+		order.setQuantity(request.getQuantity());
+		order.setPrice(request.getPrice());
+		return order;
+	}
+
+	public OrderResponse toResponse(Order order) {
+		return new OrderResponse(
+				order.getOrderNumber(),
+				order.getOrderStatus() != null ? order.getOrderStatus().name() : null
+		);
+	}
 }
