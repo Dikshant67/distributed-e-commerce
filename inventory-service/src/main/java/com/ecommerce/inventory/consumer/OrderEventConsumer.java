@@ -23,8 +23,8 @@ public class OrderEventConsumer {
 
             try {
 				OrderPlacedEvent orderPlacedEvent = objectMapper.readValue(payload, OrderPlacedEvent.class);
-
-				inventoryService.updateStock(orderPlacedEvent);
+// TODO : UPDATE AS PER THE NEW CODE
+//				inventoryService.updateStock(orderPlacedEvent);
             } catch (JsonProcessingException e) {
 				log.error("Failed to deserialize OrderPlacedEvent", e);
 				throw new RuntimeException("Invalid order event", e);

@@ -1,6 +1,7 @@
 package com.ecommerce.inventory.controller;
 
 import com.ecommerce.inventory.dto.InventoryRequest;
+import com.ecommerce.inventory.dto.InventoryReservationRequest;
 import com.ecommerce.inventory.dto.InventoryResponse;
 import com.ecommerce.inventory.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,6 +16,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -103,5 +106,66 @@ public class InventoryController {
 		return ResponseEntity
 				.status(HttpStatus.CREATED)
 				.body("Inventory added successfully");
+	}
+
+	// Reserve inventory
+
+	@PostMapping("/reservations")
+	public ResponseEntity<Map<String, String>> reserveInventory(
+			@Valid @RequestBody InventoryReservationRequest request
+	) {
+
+		inventoryService.reserveInventory(request);
+
+		return ResponseEntity
+				.status(HttpStatus.OK)
+				.body(
+						Map.of(
+								"message",
+								"Inventory reserved successfully",
+								"orderId",
+								request.getOrderId()
+						)
+				);
+	}
+
+
+	// Commit inventory
+
+	@PostMapping("/reservations/{orderId}/commit")
+	public ResponseEntity<Map<String, String>> commitInventory(
+			@PathVariable String orderId
+	) {
+
+		inventoryService.commitInventory(orderId);
+
+		return ResponseEntity.ok(
+				Map.of(
+						"message",
+						"Inventory committed successfully",
+						"orderId",
+						orderId
+				)
+		);
+	}
+
+
+	// Release inventory
+
+	@PostMapping("/reservations/{orderId}/release")
+	public ResponseEntity<Map<String, String>> releaseInventory(
+			@PathVariable String orderId
+	) {
+
+		inventoryService.releaseInventory(orderId);
+
+		return ResponseEntity.ok(
+				Map.of(
+						"message",
+						"Inventory released successfully",
+						"orderId",
+						orderId
+				)
+		);
 	}
 }
